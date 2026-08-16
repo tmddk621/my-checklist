@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>나의 체크리스트</title>
+<meta name="description" content="브라우저에 저장되는 간단한 할일 체크리스트.">
+<meta name="theme-color" content="#e7eaef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101319" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2322357a'/%3E%3Cpath d='M9 16.5l5 5 9-11' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --ground: #e7eaef;
+    --grid: #dadee6;
+    --surface: #fcfcfd;
+    --ink: #151a24;
+    --muted: #69707e;
+    --rule: #dfe3ea;
+    --accent: #22357a;
+    --accent-soft: #e0e5f4;
+    --danger: #9d3a35;
+    --shadow: 0 1px 2px rgba(21, 26, 36, .06), 0 14px 40px -12px rgba(21, 26, 36, .18);
+
+    --sans: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", -apple-system, "Segoe UI", system-ui, sans-serif;
+    --mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, "DejaVu Sans Mono", monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #101319;
+      --grid: #191d26;
+      --surface: #181c25;
+      --ink: #e6e9ef;
+      --muted: #8b94a4;
+      --rule: #272c37;
+      --accent: #93a8f2;
+      --accent-soft: #1f2637;
+      --danger: #e08a85;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .5), 0 14px 40px -12px rgba(0, 0, 0, .6);
+    }
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    padding: 56px 20px 80px;
+    background-color: var(--ground);
+    background-image:
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 28px 28px;
+    background-position: -1px -1px;
+    color: var(--ink);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .sheet { max-width: 600px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+
+  .masthead { display: flex; flex-direction: column; gap: 10px; }
+  .meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    letter-spacing: .08em;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  h1 {
+    margin: 0;
+    font-size: clamp(30px, 8vw, 40px);
+    font-weight: 700;
+    letter-spacing: -.035em;
+    line-height: 1;
+    text-wrap: balance;
+  }
+  .meter { height: 3px; background: var(--rule); border-radius: 2px; overflow: hidden; }
+  .meter > i {
+    display: block;
+    height: 100%;
+    width: 0%;
+    background: var(--accent);
+    transition: width .4s cubic-bezier(.4, 0, .2, 1);
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+
+  .compose { display: flex; align-items: stretch; border-bottom: 1px solid var(--rule); }
+  #input {
+    flex: 1;
+    min-width: 0;
+    padding: 16px 18px;
+    font-family: inherit;
+    font-size: 15.5px;
+    color: var(--ink);
+    background: transparent;
+    border: 0;
+    outline: none;
+  }
+  #input::placeholder { color: var(--muted); }
+  #add {
+    flex: none;
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: .1em;
+    padding: 0 20px;
+    border: 0;
+    border-left: 1px solid var(--rule);
+    background: transparent;
+    color: var(--accent);
+    cursor: pointer;
+  }
+  #add:hover { background: var(--accent-soft); }
+
+  .filters { display: flex; gap: 4px; padding: 10px 12px; border-bottom: 1px solid var(--rule); }
+  .chip {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    letter-spacing: .06em;
+    padding: 6px 12px;
+    border: 0;
+    border-radius: 3px;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .chip:hover { color: var(--ink); }
+  .chip[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+
+  ul { list-style: none; margin: 0; padding: 0; }
+  li {
+    display: flex;
+    align-items: flex-start;
+    gap: 13px;
+    padding: 15px 16px;
+    border-bottom: 1px solid var(--rule);
+    animation: settle .22s cubic-bezier(.4, 0, .2, 1);
+  }
+  li:last-child { border-bottom: 0; }
+  @keyframes settle { from { opacity: 0; transform: translateY(-5px); } }
+
+  .box {
+    appearance: none;
+    -webkit-appearance: none;
+    flex: none;
+    margin: 1px 0 0;
+    width: 19px; height: 19px;
+    border: 1.5px solid var(--rule);
+    border-radius: 3px;
+    background: transparent;
+    cursor: pointer;
+    position: relative;
+    transition: background-color .18s, border-color .18s;
+  }
+  .box:hover { border-color: var(--accent); }
+  .box:checked { background: var(--accent); border-color: var(--accent); }
+  .box:checked::after {
+    content: "";
+    position: absolute;
+    left: 6px; top: 2.5px;
+    width: 4px; height: 9px;
+    border: solid var(--surface);
+    border-width: 0 1.8px 1.8px 0;
+    transform: rotate(43deg);
+  }
+
+  .text {
+    flex: 1;
+    position: relative;
+    font-size: 15.5px;
+    line-height: 1.5;
+    word-break: break-word;
+    cursor: text;
+    transition: color .25s;
+  }
+  .text::after {
+    content: "";
+    position: absolute;
+    left: -2px; right: -2px; top: .72em;
+    height: 1.5px;
+    background: currentColor;
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform .3s cubic-bezier(.4, 0, .2, 1);
+  }
+  li.done .text { color: var(--muted); }
+  li.done .text::after { transform: scaleX(1); }
+
+  .edit {
+    flex: 1;
+    min-width: 0;
+    font-family: inherit;
+    font-size: 15.5px;
+    line-height: 1.5;
+    padding: 0 0 2px;
+    color: var(--ink);
+    background: transparent;
+    border: 0;
+    border-bottom: 1.5px solid var(--accent);
+    outline: none;
+  }
+
+  .del {
+    flex: none;
+    font-family: var(--mono);
+    font-size: 15px;
+    line-height: 1;
+    width: 26px; height: 26px;
+    border: 0;
+    border-radius: 3px;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity .15s;
+  }
+  li:hover .del { opacity: 1; }
+  .del:hover { background: var(--accent-soft); color: var(--danger); }
+  @media (hover: none) { .del { opacity: 1; } }
+
+  .empty {
+    padding: 52px 20px;
+    text-align: center;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    letter-spacing: .04em;
+    color: var(--muted);
+  }
+
+  .tally {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 11px 16px;
+    border-top: 1px solid var(--rule);
+    font-family: var(--mono);
+    font-size: 11.5px;
+    letter-spacing: .06em;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .link {
+    font: inherit;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    padding: 4px 7px;
+    border-radius: 3px;
+  }
+  .link:hover { color: var(--danger); background: var(--accent-soft); }
+  .link[hidden] { display: none; }
+
+  .colophon {
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: .05em;
+    line-height: 1.7;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="sheet">
+  <header class="masthead">
+    <div class="meta">
+      <span id="date"></span>
+      <span id="ratio"></span>
+    </div>
+    <h1>나의 체크리스트</h1>
+    <div class="meter" role="presentation"><i id="bar"></i></div>
+  </header>
+
+  <div class="card">
+    <form class="compose" id="form">
+      <input id="input" placeholder="무엇을 해야 하나요?" autocomplete="off" maxlength="200" aria-label="새 할일">
+      <button id="add" type="submit">추가</button>
+    </form>
+
+    <div class="filters">
+      <button class="chip" type="button" data-filter="all" aria-pressed="true">전체</button>
+      <button class="chip" type="button" data-filter="active" aria-pressed="false">진행 중</button>
+      <button class="chip" type="button" data-filter="done" aria-pressed="false">완료</button>
+    </div>
+
+    <ul id="list"></ul>
+    <div class="empty" id="empty" hidden></div>
+
+    <div class="tally">
+      <span id="count"></span>
+      <button class="link" type="button" id="clear" hidden>완료 항목 지우기</button>
+    </div>
+  </div>
+
+  <p class="colophon">
+    항목을 눌러 수정 · Enter 저장 · Esc 취소<br>
+    목록은 이 브라우저에만 저장되며, 이 페이지를 연 사람마다 각자의 목록을 갖습니다.
+  </p>
+</div>
+
+<script>
+const STORAGE_KEY = "my-checklist.items";
+const $ = (sel) => document.querySelector(sel);
+const list = $("#list"), empty = $("#empty");
+
+let seq = 0;
+const newId = () =>
+  (self.crypto && crypto.randomUUID) ? crypto.randomUUID() : `t${Date.now()}-${seq++}`;
+
+function load() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .filter((t) => t && typeof t.text === "string")
+      .map((t) => ({ id: String(t.id ?? newId()), text: t.text, done: !!t.done }));
+  } catch {
+    return [];
+  }
+}
+
+function save() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(todos));
+  } catch {
+    // 저장이 막힌 환경에서는 이번 세션 동안만 유지된다.
+  }
+}
+
+let todos = load();
+let filter = "all";
+
+function visible() {
+  if (filter === "active") return todos.filter((t) => !t.done);
+  if (filter === "done") return todos.filter((t) => t.done);
+  return todos;
+}
+
+function render() {
+  const items = visible();
+  list.replaceChildren(...items.map(row));
+
+  empty.textContent = {
+    all: "아직 비어 있습니다. 위에 첫 줄을 적어 보세요.",
+    active: "진행 중인 할일이 없습니다.",
+    done: "완료한 할일이 없습니다.",
+  }[filter];
+  empty.hidden = items.length > 0;
+
+  const total = todos.length;
+  const done = todos.filter((t) => t.done).length;
+
+  $("#ratio").textContent = total ? `${String(done).padStart(2, "0")} / ${String(total).padStart(2, "0")}` : "";
+  $("#bar").style.width = total ? `${(done / total) * 100}%` : "0%";
+  $("#count").textContent = total ? `남은 할일 ${total - done}개` : "";
+  $("#clear").hidden = done === 0;
+}
+
+function row(todo) {
+  const li = document.createElement("li");
+  if (todo.done) li.className = "done";
+
+  const box = document.createElement("input");
+  box.type = "checkbox";
+  box.className = "box";
+  box.checked = todo.done;
+  box.setAttribute("aria-label", todo.text);
+  box.addEventListener("change", () => {
+    todo.done = box.checked;
+    li.classList.toggle("done", todo.done);
+    save();
+    if (filter === "all") render();
+    else setTimeout(render, 300);
+  });
+
+  const text = document.createElement("span");
+  text.className = "text";
+  text.textContent = todo.text;
+  text.addEventListener("click", () => startEdit(li, todo));
+
+  const del = document.createElement("button");
+  del.className = "del";
+  del.type = "button";
+  del.textContent = "×";
+  del.setAttribute("aria-label", `${todo.text} 삭제`);
+  del.addEventListener("click", () => {
+    todos = todos.filter((t) => t.id !== todo.id);
+    save();
+    render();
+  });
+
+  li.append(box, text, del);
+  return li;
+}
+
+function startEdit(li, todo) {
+  const field = document.createElement("input");
+  field.className = "edit";
+  field.value = todo.text;
+  field.maxLength = 200;
+  field.setAttribute("aria-label", "할일 수정");
+
+  let settled = false;
+  const commit = () => {
+    if (settled) return;
+    settled = true;
+    const next = field.value.trim();
+    if (next) todo.text = next;
+    else todos = todos.filter((t) => t.id !== todo.id);
+    save();
+    render();
+  };
+  const cancel = () => {
+    if (settled) return;
+    settled = true;
+    render();
+  };
+
+  field.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") commit();
+    else if (e.key === "Escape") cancel();
+  });
+  field.addEventListener("blur", commit);
+
+  li.replaceChild(field, li.querySelector(".text"));
+  field.focus();
+  field.setSelectionRange(field.value.length, field.value.length);
+}
+
+$("#form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const input = $("#input");
+  const text = input.value.trim();
+  if (!text) return;
+  todos.unshift({ id: newId(), text, done: false });
+  input.value = "";
+  save();
+  render();
+});
+
+document.querySelectorAll(".chip").forEach((chip) => {
+  chip.addEventListener("click", () => {
+    filter = chip.dataset.filter;
+    document.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c === chip)));
+    render();
+  });
+});
+
+$("#clear").addEventListener("click", () => {
+  todos = todos.filter((t) => !t.done);
+  save();
+  render();
+});
+
+const now = new Date();
+const pad = (n) => String(n).padStart(2, "0");
+$("#date").textContent = `${now.getFullYear()}.${pad(now.getMonth() + 1)}.${pad(now.getDate())}`;
+
+render();
+</script>
+</body>
+</html>
