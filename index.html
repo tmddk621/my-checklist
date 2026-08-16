@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>나의 체크리스트</title>
-<meta name="description" content="브라우저에 저장되는 간단한 할일 체크리스트.">
+<meta name="description" content="일간·주간·월간으로 보는 할일 체크리스트. 구글 캘린더 연동과 .ics 내보내기를 지원합니다.">
 <meta name="theme-color" content="#e7eaef" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#101319" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2322357a'/%3E%3Cpath d='M9 16.5l5 5 9-11' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
@@ -13,6 +13,7 @@
     --ground: #e7eaef;
     --grid: #dadee6;
     --surface: #fcfcfd;
+    --sunken: #f2f4f7;
     --ink: #151a24;
     --muted: #69707e;
     --rule: #dfe3ea;
@@ -29,6 +30,7 @@
       --ground: #101319;
       --grid: #191d26;
       --surface: #181c25;
+      --sunken: #141821;
       --ink: #e6e9ef;
       --muted: #8b94a4;
       --rule: #272c37;
@@ -43,7 +45,7 @@
 
   body {
     margin: 0;
-    padding: 56px 20px 80px;
+    padding: 44px 20px 80px;
     background-color: var(--ground);
     background-image:
       linear-gradient(var(--grid) 1px, transparent 1px),
@@ -55,225 +57,246 @@
     -webkit-font-smoothing: antialiased;
   }
 
-  .sheet { max-width: 600px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+  .sheet { max-width: 680px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
 
+  /* ---------- 머리말 ---------- */
   .masthead { display: flex; flex-direction: column; gap: 10px; }
   .meta {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    font-family: var(--mono);
-    font-size: 11.5px;
-    letter-spacing: .08em;
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
+    display: flex; justify-content: space-between; align-items: baseline;
+    font-family: var(--mono); font-size: 11.5px; letter-spacing: .08em;
+    color: var(--muted); font-variant-numeric: tabular-nums;
   }
   h1 {
-    margin: 0;
-    font-size: clamp(30px, 8vw, 40px);
-    font-weight: 700;
-    letter-spacing: -.035em;
-    line-height: 1;
-    text-wrap: balance;
+    margin: 0; font-size: clamp(28px, 7vw, 38px); font-weight: 700;
+    letter-spacing: -.035em; line-height: 1; text-wrap: balance;
   }
   .meter { height: 3px; background: var(--rule); border-radius: 2px; overflow: hidden; }
   .meter > i {
-    display: block;
-    height: 100%;
-    width: 0%;
-    background: var(--accent);
-    transition: width .4s cubic-bezier(.4, 0, .2, 1);
+    display: block; height: 100%; width: 0%;
+    background: var(--accent); transition: width .4s cubic-bezier(.4, 0, .2, 1);
   }
 
   .card {
-    background: var(--surface);
-    border: 1px solid var(--rule);
-    border-radius: 4px;
-    box-shadow: var(--shadow);
-    overflow: hidden;
+    background: var(--surface); border: 1px solid var(--rule);
+    border-radius: 4px; box-shadow: var(--shadow); overflow: hidden;
   }
 
-  .compose { display: flex; align-items: stretch; border-bottom: 1px solid var(--rule); }
+  /* ---------- 기간 전환 + 이동 ---------- */
+  .scope { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--rule); }
+  .seg { display: flex; gap: 2px; background: var(--sunken); border-radius: 3px; padding: 2px; }
+  .seg button {
+    font-family: var(--mono); font-size: 11.5px; letter-spacing: .06em;
+    padding: 6px 13px; border: 0; border-radius: 2px;
+    background: transparent; color: var(--muted); cursor: pointer;
+  }
+  .seg button:hover { color: var(--ink); }
+  .seg button[aria-pressed="true"] { background: var(--surface); color: var(--accent); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+
+  .nav { margin-left: auto; display: flex; align-items: center; gap: 2px; }
+  .nav button {
+    font-family: var(--mono); font-size: 12px;
+    min-width: 28px; height: 28px; padding: 0 9px;
+    border: 0; border-radius: 3px; background: transparent;
+    color: var(--muted); cursor: pointer;
+  }
+  .nav button:hover { background: var(--accent-soft); color: var(--accent); }
+  #label {
+    font-family: var(--mono); font-size: 12px; letter-spacing: .04em;
+    color: var(--ink); min-width: 128px; text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ---------- 입력 ---------- */
+  .compose { display: flex; align-items: stretch; border-bottom: 1px solid var(--rule); flex-wrap: wrap; }
   #input {
-    flex: 1;
-    min-width: 0;
-    padding: 16px 18px;
-    font-family: inherit;
-    font-size: 15.5px;
-    color: var(--ink);
-    background: transparent;
-    border: 0;
-    outline: none;
+    flex: 1 1 200px; min-width: 0; padding: 15px 16px;
+    font-family: inherit; font-size: 15.5px; color: var(--ink);
+    background: transparent; border: 0; outline: none;
   }
   #input::placeholder { color: var(--muted); }
+  #when {
+    flex: none; font-family: var(--mono); font-size: 12px;
+    padding: 0 10px; border: 0; border-left: 1px solid var(--rule);
+    background: transparent; color: var(--muted); outline: none;
+    color-scheme: light dark;
+  }
+  #when:focus { color: var(--accent); }
   #add {
-    flex: none;
-    font-family: var(--mono);
-    font-size: 12px;
-    letter-spacing: .1em;
-    padding: 0 20px;
-    border: 0;
-    border-left: 1px solid var(--rule);
-    background: transparent;
-    color: var(--accent);
-    cursor: pointer;
+    flex: none; font-family: var(--mono); font-size: 12px; letter-spacing: .1em;
+    padding: 0 18px; border: 0; border-left: 1px solid var(--rule);
+    background: transparent; color: var(--accent); cursor: pointer;
   }
   #add:hover { background: var(--accent-soft); }
 
-  .filters { display: flex; gap: 4px; padding: 10px 12px; border-bottom: 1px solid var(--rule); }
-  .chip {
-    font-family: var(--mono);
-    font-size: 11.5px;
-    letter-spacing: .06em;
-    padding: 6px 12px;
-    border: 0;
-    border-radius: 3px;
-    background: transparent;
-    color: var(--muted);
-    cursor: pointer;
-  }
-  .chip:hover { color: var(--ink); }
-  .chip[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
-
+  /* ---------- 목록 ---------- */
   ul { list-style: none; margin: 0; padding: 0; }
   li {
-    display: flex;
-    align-items: flex-start;
-    gap: 13px;
-    padding: 15px 16px;
-    border-bottom: 1px solid var(--rule);
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 14px 16px; border-bottom: 1px solid var(--rule);
     animation: settle .22s cubic-bezier(.4, 0, .2, 1);
   }
   li:last-child { border-bottom: 0; }
   @keyframes settle { from { opacity: 0; transform: translateY(-5px); } }
 
+  .daygroup { border-bottom: 1px solid var(--rule); }
+  .daygroup:last-child { border-bottom: 0; }
+  .dayhead {
+    display: flex; align-items: baseline; gap: 8px;
+    padding: 9px 16px; background: var(--sunken);
+    font-family: var(--mono); font-size: 11px; letter-spacing: .08em;
+    color: var(--muted); font-variant-numeric: tabular-nums;
+  }
+  .dayhead.today { color: var(--accent); }
+  .dayhead .dow { font-weight: 700; }
+  .dayhead .tally { margin-left: auto; }
+  .daygroup ul li:last-child { border-bottom: 0; }
+  .dayempty { padding: 11px 16px; font-family: var(--mono); font-size: 11px; color: var(--muted); opacity: .6; }
+
   .box {
-    appearance: none;
-    -webkit-appearance: none;
-    flex: none;
-    margin: 1px 0 0;
-    width: 19px; height: 19px;
-    border: 1.5px solid var(--rule);
-    border-radius: 3px;
-    background: transparent;
-    cursor: pointer;
-    position: relative;
+    appearance: none; -webkit-appearance: none; flex: none;
+    margin: 1px 0 0; width: 19px; height: 19px;
+    border: 1.5px solid var(--rule); border-radius: 3px;
+    background: transparent; cursor: pointer; position: relative;
     transition: background-color .18s, border-color .18s;
   }
   .box:hover { border-color: var(--accent); }
   .box:checked { background: var(--accent); border-color: var(--accent); }
   .box:checked::after {
-    content: "";
-    position: absolute;
-    left: 6px; top: 2.5px;
-    width: 4px; height: 9px;
-    border: solid var(--surface);
-    border-width: 0 1.8px 1.8px 0;
-    transform: rotate(43deg);
+    content: ""; position: absolute; left: 6px; top: 2.5px;
+    width: 4px; height: 9px; border: solid var(--surface);
+    border-width: 0 1.8px 1.8px 0; transform: rotate(43deg);
   }
 
   .text {
-    flex: 1;
-    position: relative;
-    font-size: 15.5px;
-    line-height: 1.5;
-    word-break: break-word;
-    cursor: text;
-    transition: color .25s;
+    flex: 1; position: relative; font-size: 15.5px; line-height: 1.5;
+    word-break: break-word; cursor: text; transition: color .25s;
   }
   .text::after {
-    content: "";
-    position: absolute;
-    left: -2px; right: -2px; top: .72em;
-    height: 1.5px;
-    background: currentColor;
-    transform: scaleX(0);
-    transform-origin: left center;
+    content: ""; position: absolute; left: -2px; right: -2px; top: .72em;
+    height: 1.5px; background: currentColor;
+    transform: scaleX(0); transform-origin: left center;
     transition: transform .3s cubic-bezier(.4, 0, .2, 1);
   }
   li.done .text { color: var(--muted); }
   li.done .text::after { transform: scaleX(1); }
 
+  .editrow { flex: 1; display: flex; gap: 8px; flex-wrap: wrap; }
   .edit {
-    flex: 1;
-    min-width: 0;
-    font-family: inherit;
-    font-size: 15.5px;
-    line-height: 1.5;
-    padding: 0 0 2px;
-    color: var(--ink);
-    background: transparent;
-    border: 0;
-    border-bottom: 1.5px solid var(--accent);
+    flex: 1 1 140px; min-width: 0; font-family: inherit; font-size: 15.5px;
+    line-height: 1.5; padding: 0 0 2px; color: var(--ink);
+    background: transparent; border: 0; border-bottom: 1.5px solid var(--accent);
     outline: none;
   }
-
-  .del {
-    flex: none;
-    font-family: var(--mono);
-    font-size: 15px;
-    line-height: 1;
-    width: 26px; height: 26px;
-    border: 0;
-    border-radius: 3px;
-    background: transparent;
-    color: var(--muted);
-    cursor: pointer;
-    opacity: 0;
-    transition: opacity .15s;
+  .editdate {
+    flex: none; font-family: var(--mono); font-size: 12px;
+    padding: 0 0 2px; color: var(--muted);
+    background: transparent; border: 0; border-bottom: 1.5px solid var(--rule);
+    outline: none; color-scheme: light dark;
   }
-  li:hover .del { opacity: 1; }
+  .editdate:focus { color: var(--accent); border-bottom-color: var(--accent); }
+
+  .rowdate, .del {
+    flex: none; font-family: var(--mono); font-size: 11px;
+    border: 0; border-radius: 3px; background: transparent;
+    color: var(--muted); cursor: pointer; opacity: 0; transition: opacity .15s;
+  }
+  .rowdate { padding: 3px 6px; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+  .del { font-size: 15px; line-height: 1; width: 26px; height: 26px; }
+  li:hover .rowdate, li:hover .del { opacity: 1; }
+  .rowdate:hover { background: var(--accent-soft); color: var(--accent); }
   .del:hover { background: var(--accent-soft); color: var(--danger); }
-  @media (hover: none) { .del { opacity: 1; } }
+  @media (hover: none) { .rowdate, .del { opacity: 1; } }
 
   .empty {
-    padding: 52px 20px;
-    text-align: center;
-    font-family: var(--mono);
-    font-size: 12.5px;
-    letter-spacing: .04em;
-    color: var(--muted);
+    padding: 46px 20px; text-align: center; font-family: var(--mono);
+    font-size: 12.5px; letter-spacing: .04em; color: var(--muted);
   }
 
+  /* ---------- 월간 격자 ---------- */
+  .month { display: grid; grid-template-columns: repeat(7, 1fr); }
+  .dowhead {
+    padding: 8px 4px; text-align: center; background: var(--sunken);
+    font-family: var(--mono); font-size: 10.5px; letter-spacing: .08em; color: var(--muted);
+    border-bottom: 1px solid var(--rule);
+  }
+  .dowhead.sun { color: var(--danger); }
+  .cell {
+    min-height: 82px; padding: 6px 6px 8px; border-right: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule); background: transparent;
+    text-align: left; cursor: pointer; font: inherit; color: inherit;
+    display: flex; flex-direction: column; gap: 3px; overflow: hidden;
+  }
+  .cell:nth-child(7n) { border-right: 0; }
+  .cell:hover { background: var(--accent-soft); }
+  .cell.dim { color: var(--muted); opacity: .45; }
+  .cell.today .num { background: var(--accent); color: var(--surface); }
+  .cell .num {
+    align-self: flex-start; font-family: var(--mono); font-size: 11px;
+    padding: 1px 5px; border-radius: 3px; font-variant-numeric: tabular-nums;
+  }
+  .cell .chip {
+    font-size: 10.5px; line-height: 1.35; padding: 1px 4px; border-radius: 2px;
+    background: var(--sunken); color: var(--ink);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .cell .chip.done { color: var(--muted); text-decoration: line-through; }
+  .cell .more { font-family: var(--mono); font-size: 9.5px; color: var(--muted); }
+
+  /* ---------- 꼬리말 · 도구 ---------- */
   .tally {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 11px 16px;
-    border-top: 1px solid var(--rule);
-    font-family: var(--mono);
-    font-size: 11.5px;
-    letter-spacing: .06em;
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 11px 16px; border-top: 1px solid var(--rule);
+    font-family: var(--mono); font-size: 11.5px; letter-spacing: .06em;
+    color: var(--muted); font-variant-numeric: tabular-nums;
   }
   .link {
-    font: inherit;
-    border: 0;
-    background: transparent;
-    color: var(--muted);
-    cursor: pointer;
-    padding: 4px 7px;
-    border-radius: 3px;
+    font: inherit; border: 0; background: transparent; color: var(--muted);
+    cursor: pointer; padding: 4px 7px; border-radius: 3px;
   }
   .link:hover { color: var(--danger); background: var(--accent-soft); }
   .link[hidden] { display: none; }
 
+  .tools { display: flex; gap: 6px; flex-wrap: wrap; padding: 10px 12px; border-top: 1px solid var(--rule); background: var(--sunken); }
+  .tool {
+    font-family: var(--mono); font-size: 11px; letter-spacing: .05em;
+    padding: 7px 12px; border: 1px solid var(--rule); border-radius: 3px;
+    background: var(--surface); color: var(--ink); cursor: pointer;
+  }
+  .tool:hover { border-color: var(--accent); color: var(--accent); }
+
+  .panel { padding: 14px 16px; border-top: 1px solid var(--rule); background: var(--sunken); font-size: 13px; line-height: 1.65; }
+  .panel[hidden] { display: none; }
+  .panel h2 { margin: 0 0 8px; font-size: 12px; font-family: var(--mono); letter-spacing: .08em; color: var(--muted); font-weight: 600; }
+  .panel ol { margin: 0 0 12px; padding-left: 18px; }
+  .panel li { display: list-item; padding: 0; border: 0; margin-bottom: 3px; animation: none; }
+  .panel a { color: var(--accent); }
+  .panel code { font-family: var(--mono); font-size: 11.5px; background: var(--accent-soft); padding: 1px 5px; border-radius: 3px; word-break: break-all; }
+  .field { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+  .field input {
+    flex: 1 1 220px; min-width: 0; font-family: var(--mono); font-size: 11.5px;
+    padding: 8px 10px; border: 1px solid var(--rule); border-radius: 3px;
+    background: var(--surface); color: var(--ink); outline: none;
+  }
+  .field input:focus { border-color: var(--accent); }
+  .note { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
+  .status { font-family: var(--mono); font-size: 11.5px; margin-top: 10px; color: var(--muted); }
+  .status.ok { color: var(--accent); }
+  .status.bad { color: var(--danger); }
+
   .colophon {
-    margin: 0;
-    font-family: var(--mono);
-    font-size: 11px;
-    letter-spacing: .05em;
-    line-height: 1.7;
-    color: var(--muted);
-    text-align: center;
+    margin: 0; font-family: var(--mono); font-size: 11px; letter-spacing: .05em;
+    line-height: 1.7; color: var(--muted); text-align: center;
   }
 
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
 
   @media (prefers-reduced-motion: reduce) {
     *, *::after { animation: none !important; transition: none !important; }
+  }
+  @media (max-width: 520px) {
+    .cell { min-height: 62px; }
+    .cell .chip { display: none; }
+    #label { min-width: 96px; }
   }
 </style>
 </head>
@@ -282,7 +305,7 @@
 <div class="sheet">
   <header class="masthead">
     <div class="meta">
-      <span id="date"></span>
+      <span id="today"></span>
       <span id="ratio"></span>
     </div>
     <h1>나의 체크리스트</h1>
@@ -290,88 +313,293 @@
   </header>
 
   <div class="card">
+    <div class="scope">
+      <div class="seg" role="group" aria-label="기간 보기">
+        <button type="button" data-view="day" aria-pressed="true">일간</button>
+        <button type="button" data-view="week" aria-pressed="false">주간</button>
+        <button type="button" data-view="month" aria-pressed="false">월간</button>
+      </div>
+      <div class="nav">
+        <button type="button" id="prev" aria-label="이전">‹</button>
+        <span id="label"></span>
+        <button type="button" id="next" aria-label="다음">›</button>
+        <button type="button" id="now">오늘</button>
+      </div>
+    </div>
+
     <form class="compose" id="form">
       <input id="input" placeholder="무엇을 해야 하나요?" autocomplete="off" maxlength="200" aria-label="새 할일">
+      <input id="when" type="date" aria-label="할일 날짜">
       <button id="add" type="submit">추가</button>
     </form>
 
-    <div class="filters">
-      <button class="chip" type="button" data-filter="all" aria-pressed="true">전체</button>
-      <button class="chip" type="button" data-filter="active" aria-pressed="false">진행 중</button>
-      <button class="chip" type="button" data-filter="done" aria-pressed="false">완료</button>
-    </div>
-
-    <ul id="list"></ul>
-    <div class="empty" id="empty" hidden></div>
+    <div id="body"></div>
 
     <div class="tally">
       <span id="count"></span>
       <button class="link" type="button" id="clear" hidden>완료 항목 지우기</button>
     </div>
+
+    <div class="tools">
+      <button class="tool" type="button" id="ics">캘린더 파일 내보내기 (.ics)</button>
+      <button class="tool" type="button" id="gcal">구글 캘린더로 보내기</button>
+      <button class="tool" type="button" id="help">연동 안내</button>
+    </div>
+
+    <div class="panel" id="gpanel" hidden>
+      <h2>구글 캘린더 연동</h2>
+      <p class="note" style="margin-top:0">
+        연동하려면 본인 구글 계정에서 OAuth 클라이언트 ID를 한 번 발급받아야 합니다.
+        발급은 무료이고, 발급된 ID는 이 브라우저에만 저장됩니다.
+      </p>
+      <ol>
+        <li><a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener">Google Cloud Console</a>에서 새 프로젝트를 만듭니다.</li>
+        <li>API 및 서비스 → 라이브러리에서 <b>Google Calendar API</b>를 사용 설정합니다.</li>
+        <li>OAuth 동의 화면을 <b>외부</b>로 만들고, 테스트 사용자에 본인 구글 주소를 추가합니다.</li>
+        <li>사용자 인증 정보 → OAuth 클라이언트 ID → <b>웹 애플리케이션</b>을 만듭니다.</li>
+        <li>승인된 자바스크립트 원본에 아래 주소를 그대로 넣습니다.<br><code id="origin"></code></li>
+        <li>생성된 클라이언트 ID를 복사해 아래에 붙여넣습니다.</li>
+      </ol>
+      <div class="field">
+        <input id="cid" placeholder="000000-xxxxxxxx.apps.googleusercontent.com" autocomplete="off" aria-label="구글 클라이언트 ID">
+        <button class="tool" type="button" id="savecid">저장</button>
+      </div>
+      <p class="status" id="gstatus"></p>
+
+      <h2 style="margin-top:18px">네이버 캘린더</h2>
+      <p class="note" style="margin-top:0">
+        네이버는 브라우저에서 직접 연동할 수 없습니다. 네이버 API는 토큰 발급에 서버가 필요하고
+        브라우저 직접 호출이 차단되어 있습니다. 대신 <b>캘린더 파일 내보내기(.ics)</b>로 받은 파일을
+        네이버 캘린더 → 설정 → 가져오기에서 올리시면 동일하게 반영됩니다. 구글 캘린더도 같은 파일을 받습니다.
+      </p>
+    </div>
   </div>
 
   <p class="colophon">
-    항목을 눌러 수정 · Enter 저장 · Esc 취소<br>
-    목록은 이 브라우저에만 저장되며, 이 페이지를 연 사람마다 각자의 목록을 갖습니다.
+    항목을 눌러 내용과 날짜 수정 · Enter 저장 · Esc 취소<br>
+    목록은 이 브라우저에만 저장됩니다.
   </p>
 </div>
 
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <script>
-const STORAGE_KEY = "my-checklist.items";
-const $ = (sel) => document.querySelector(sel);
-const list = $("#list"), empty = $("#empty");
+/* ===================== 저장소 ===================== */
+const KEY = "my-checklist.items";
+const CID_KEY = "my-checklist.gcal-client-id";
+const $ = (s) => document.querySelector(s);
 
 let seq = 0;
 const newId = () =>
   (self.crypto && crypto.randomUUID) ? crypto.randomUUID() : `t${Date.now()}-${seq++}`;
 
+const pad = (n) => String(n).padStart(2, "0");
+const keyOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const fromKey = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const TODAY = keyOf(new Date());
+
 function load() {
   try {
-    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    const raw = JSON.parse(localStorage.getItem(KEY));
     if (!Array.isArray(raw)) return [];
     return raw
       .filter((t) => t && typeof t.text === "string")
-      .map((t) => ({ id: String(t.id ?? newId()), text: t.text, done: !!t.done }));
+      .map((t) => ({
+        id: String(t.id ?? newId()),
+        text: t.text,
+        done: !!t.done,
+        // 날짜 없이 저장된 예전 항목은 오늘로 옮긴다.
+        date: /^\d{4}-\d{2}-\d{2}$/.test(t.date) ? t.date : TODAY,
+        gcal: typeof t.gcal === "string" ? t.gcal : null,
+      }));
   } catch {
     return [];
   }
 }
 
 function save() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(todos));
-  } catch {
-    // 저장이 막힌 환경에서는 이번 세션 동안만 유지된다.
-  }
+  try { localStorage.setItem(KEY, JSON.stringify(todos)); } catch { /* 저장 불가 환경 */ }
 }
 
 let todos = load();
-let filter = "all";
+let view = "day";
+let cursor = new Date();
 
-function visible() {
-  if (filter === "active") return todos.filter((t) => !t.done);
-  if (filter === "done") return todos.filter((t) => t.done);
-  return todos;
+/* ===================== 날짜 계산 ===================== */
+const DOW = ["일", "월", "화", "수", "목", "금", "토"];
+const shift = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const startOfWeek = (d) => shift(d, -d.getDay());
+const startOfMonth = (d) => new Date(d.getFullYear(), d.getMonth(), 1);
+
+function range() {
+  if (view === "day") return [keyOf(cursor), keyOf(cursor)];
+  if (view === "week") {
+    const s = startOfWeek(cursor);
+    return [keyOf(s), keyOf(shift(s, 6))];
+  }
+  const s = startOfMonth(cursor);
+  return [keyOf(s), keyOf(new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0))];
 }
 
+function inScope(t) {
+  const [a, b] = range();
+  return t.date >= a && t.date <= b;
+}
+
+function labelText() {
+  if (view === "day") {
+    return `${cursor.getFullYear()}.${pad(cursor.getMonth() + 1)}.${pad(cursor.getDate())} ${DOW[cursor.getDay()]}`;
+  }
+  if (view === "week") {
+    const s = startOfWeek(cursor), e = shift(s, 6);
+    return `${pad(s.getMonth() + 1)}.${pad(s.getDate())} – ${pad(e.getMonth() + 1)}.${pad(e.getDate())}`;
+  }
+  return `${cursor.getFullYear()}.${pad(cursor.getMonth() + 1)}`;
+}
+
+function step(dir) {
+  if (view === "day") cursor = shift(cursor, dir);
+  else if (view === "week") cursor = shift(cursor, dir * 7);
+  else cursor = new Date(cursor.getFullYear(), cursor.getMonth() + dir, 1);
+  render();
+}
+
+/* ===================== 그리기 ===================== */
+const body = $("#body");
+
 function render() {
-  const items = visible();
-  list.replaceChildren(...items.map(row));
+  $("#label").textContent = labelText();
 
-  empty.textContent = {
-    all: "아직 비어 있습니다. 위에 첫 줄을 적어 보세요.",
-    active: "진행 중인 할일이 없습니다.",
-    done: "완료한 할일이 없습니다.",
-  }[filter];
-  empty.hidden = items.length > 0;
+  const scoped = todos.filter(inScope);
+  const done = scoped.filter((t) => t.done).length;
+  const total = scoped.length;
 
-  const total = todos.length;
-  const done = todos.filter((t) => t.done).length;
-
-  $("#ratio").textContent = total ? `${String(done).padStart(2, "0")} / ${String(total).padStart(2, "0")}` : "";
+  $("#ratio").textContent = total ? `${pad(done)} / ${pad(total)}` : "";
   $("#bar").style.width = total ? `${(done / total) * 100}%` : "0%";
-  $("#count").textContent = total ? `남은 할일 ${total - done}개` : "";
+  $("#count").textContent = total
+    ? `이 기간 남은 할일 ${total - done}개`
+    : "이 기간에 등록된 할일이 없습니다";
   $("#clear").hidden = done === 0;
+
+  if (view === "day") drawDay();
+  else if (view === "week") drawWeek();
+  else drawMonth();
+}
+
+function itemsOn(dateKey) {
+  return todos.filter((t) => t.date === dateKey);
+}
+
+function drawDay() {
+  const items = itemsOn(keyOf(cursor));
+  if (!items.length) return void body.replaceChildren(emptyBox("이 날은 비어 있습니다. 위에 첫 줄을 적어 보세요."));
+  const ul = document.createElement("ul");
+  ul.append(...items.map(row));
+  body.replaceChildren(ul);
+}
+
+function drawWeek() {
+  const s = startOfWeek(cursor);
+  const groups = [];
+  for (let i = 0; i < 7; i++) {
+    const d = shift(s, i);
+    const k = keyOf(d);
+    const items = itemsOn(k);
+
+    const wrap = document.createElement("section");
+    wrap.className = "daygroup";
+
+    const head = document.createElement("div");
+    head.className = "dayhead" + (k === TODAY ? " today" : "");
+    const dow = document.createElement("span");
+    dow.className = "dow";
+    dow.textContent = DOW[d.getDay()];
+    const num = document.createElement("span");
+    num.textContent = `${pad(d.getMonth() + 1)}.${pad(d.getDate())}`;
+    const tal = document.createElement("span");
+    tal.className = "tally";
+    tal.style.cssText = "padding:0;border:0";
+    tal.textContent = items.length ? `${items.filter((t) => t.done).length}/${items.length}` : "";
+    head.append(dow, num, tal);
+    wrap.append(head);
+
+    if (items.length) {
+      const ul = document.createElement("ul");
+      ul.append(...items.map(row));
+      wrap.append(ul);
+    } else {
+      const e = document.createElement("div");
+      e.className = "dayempty";
+      e.textContent = "—";
+      wrap.append(e);
+    }
+    groups.push(wrap);
+  }
+  body.replaceChildren(...groups);
+}
+
+function drawMonth() {
+  const first = startOfMonth(cursor);
+  const start = startOfWeek(first);
+  const month = cursor.getMonth();
+
+  const grid = document.createElement("div");
+  grid.className = "month";
+
+  DOW.forEach((d, i) => {
+    const h = document.createElement("div");
+    h.className = "dowhead" + (i === 0 ? " sun" : "");
+    h.textContent = d;
+    grid.append(h);
+  });
+
+  for (let i = 0; i < 42; i++) {
+    const d = shift(start, i);
+    const k = keyOf(d);
+    const items = itemsOn(k);
+
+    const cell = document.createElement("button");
+    cell.type = "button";
+    cell.className = "cell";
+    if (d.getMonth() !== month) cell.classList.add("dim");
+    if (k === TODAY) cell.classList.add("today");
+    cell.setAttribute("aria-label", `${k} 할일 ${items.length}개`);
+
+    const num = document.createElement("span");
+    num.className = "num";
+    num.textContent = d.getDate();
+    cell.append(num);
+
+    items.slice(0, 2).forEach((t) => {
+      const c = document.createElement("span");
+      c.className = "chip" + (t.done ? " done" : "");
+      c.textContent = t.text;
+      cell.append(c);
+    });
+    if (items.length > 2) {
+      const m = document.createElement("span");
+      m.className = "more";
+      m.textContent = `+${items.length - 2}`;
+      cell.append(m);
+    }
+
+    cell.addEventListener("click", () => {
+      cursor = d;
+      setView("day");
+    });
+    grid.append(cell);
+
+    // 남은 주가 모두 다음 달이면 줄을 더 그리지 않는다.
+    if (i % 7 === 6 && shift(start, i + 1).getMonth() !== month) break;
+  }
+
+  body.replaceChildren(grid);
+}
+
+function emptyBox(msg) {
+  const e = document.createElement("div");
+  e.className = "empty";
+  e.textContent = msg;
+  return e;
 }
 
 function row(todo) {
@@ -387,8 +615,7 @@ function row(todo) {
     todo.done = box.checked;
     li.classList.toggle("done", todo.done);
     save();
-    if (filter === "all") render();
-    else setTimeout(render, 300);
+    setTimeout(render, 280);
   });
 
   const text = document.createElement("span");
@@ -396,84 +623,276 @@ function row(todo) {
   text.textContent = todo.text;
   text.addEventListener("click", () => startEdit(li, todo));
 
+  const dateBtn = document.createElement("button");
+  dateBtn.className = "rowdate";
+  dateBtn.type = "button";
+  dateBtn.textContent = todo.date.slice(5).replace("-", ".");
+  dateBtn.title = "날짜 변경";
+  dateBtn.setAttribute("aria-label", `${todo.text} 날짜 변경`);
+  dateBtn.addEventListener("click", () => startEdit(li, todo, true));
+
   const del = document.createElement("button");
   del.className = "del";
   del.type = "button";
   del.textContent = "×";
   del.setAttribute("aria-label", `${todo.text} 삭제`);
-  del.addEventListener("click", () => {
-    todos = todos.filter((t) => t.id !== todo.id);
-    save();
-    render();
-  });
+  del.addEventListener("click", () => removeTodo(todo));
 
-  li.append(box, text, del);
+  li.append(box, text, dateBtn, del);
   return li;
 }
 
-function startEdit(li, todo) {
+function startEdit(li, todo, focusDate) {
+  const wrap = document.createElement("div");
+  wrap.className = "editrow";
+
   const field = document.createElement("input");
   field.className = "edit";
   field.value = todo.text;
   field.maxLength = 200;
   field.setAttribute("aria-label", "할일 수정");
 
+  const when = document.createElement("input");
+  when.className = "editdate";
+  when.type = "date";
+  when.value = todo.date;
+  when.setAttribute("aria-label", "날짜 수정");
+
   let settled = false;
   const commit = () => {
     if (settled) return;
     settled = true;
     const next = field.value.trim();
-    if (next) todo.text = next;
-    else todos = todos.filter((t) => t.id !== todo.id);
+    if (!next) todos = todos.filter((t) => t.id !== todo.id);
+    else {
+      todo.text = next;
+      if (/^\d{4}-\d{2}-\d{2}$/.test(when.value)) todo.date = when.value;
+    }
     save();
     render();
   };
-  const cancel = () => {
-    if (settled) return;
-    settled = true;
-    render();
-  };
+  const cancel = () => { if (!settled) { settled = true; render(); } };
 
-  field.addEventListener("keydown", (e) => {
+  const onKey = (e) => {
     if (e.key === "Enter") commit();
     else if (e.key === "Escape") cancel();
-  });
-  field.addEventListener("blur", commit);
+  };
+  // 텍스트 칸과 날짜 칸 사이를 오갈 때는 저장하지 않는다.
+  const onBlur = () => setTimeout(() => {
+    if (!wrap.contains(document.activeElement)) commit();
+  }, 0);
 
-  li.replaceChild(field, li.querySelector(".text"));
-  field.focus();
-  field.setSelectionRange(field.value.length, field.value.length);
+  [field, when].forEach((el) => {
+    el.addEventListener("keydown", onKey);
+    el.addEventListener("blur", onBlur);
+  });
+
+  wrap.append(field, when);
+  li.replaceChild(wrap, li.querySelector(".text"));
+
+  const focusEl = focusDate ? when : field;
+  focusEl.focus();
+  if (!focusDate) field.setSelectionRange(field.value.length, field.value.length);
 }
+
+function removeTodo(todo) {
+  todos = todos.filter((t) => t.id !== todo.id);
+  save();
+  render();
+  if (todo.gcal && gToken) deleteGoogleEvent(todo.gcal);
+}
+
+/* ===================== 조작 ===================== */
+function setView(next) {
+  view = next;
+  document.querySelectorAll(".seg button").forEach((b) =>
+    b.setAttribute("aria-pressed", String(b.dataset.view === next)));
+  render();
+}
+
+document.querySelectorAll(".seg button").forEach((b) =>
+  b.addEventListener("click", () => setView(b.dataset.view)));
+
+$("#prev").addEventListener("click", () => step(-1));
+$("#next").addEventListener("click", () => step(1));
+$("#now").addEventListener("click", () => { cursor = new Date(); render(); });
 
 $("#form").addEventListener("submit", (e) => {
   e.preventDefault();
-  const input = $("#input");
-  const text = input.value.trim();
+  const text = $("#input").value.trim();
   if (!text) return;
-  todos.unshift({ id: newId(), text, done: false });
-  input.value = "";
+  const date = /^\d{4}-\d{2}-\d{2}$/.test($("#when").value) ? $("#when").value : keyOf(cursor);
+  todos.unshift({ id: newId(), text, done: false, date, gcal: null });
+  $("#input").value = "";
   save();
+  // 다른 날짜로 넣었으면 그 날짜가 보이도록 따라간다.
+  if (!inScope({ date })) cursor = fromKey(date);
   render();
-});
-
-document.querySelectorAll(".chip").forEach((chip) => {
-  chip.addEventListener("click", () => {
-    filter = chip.dataset.filter;
-    document.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c === chip)));
-    render();
-  });
 });
 
 $("#clear").addEventListener("click", () => {
-  todos = todos.filter((t) => !t.done);
+  const gone = todos.filter((t) => t.done && inScope(t));
+  todos = todos.filter((t) => !(t.done && inScope(t)));
   save();
   render();
+  gone.forEach((t) => { if (t.gcal && gToken) deleteGoogleEvent(t.gcal); });
 });
 
-const now = new Date();
-const pad = (n) => String(n).padStart(2, "0");
-$("#date").textContent = `${now.getFullYear()}.${pad(now.getMonth() + 1)}.${pad(now.getDate())}`;
+/* ===================== .ics 내보내기 ===================== */
+function icsEscape(s) {
+  return s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+}
 
+function fold(line) {
+  if (line.length <= 74) return line;
+  let out = "", rest = line;
+  while (rest.length > 74) { out += rest.slice(0, 74) + "\r\n "; rest = rest.slice(74); }
+  return out + rest;
+}
+
+function buildIcs(items) {
+  const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//my-checklist//KO",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    "X-WR-CALNAME:나의 체크리스트",
+  ];
+  items.forEach((t) => {
+    const start = t.date.replace(/-/g, "");
+    const end = keyOf(shift(fromKey(t.date), 1)).replace(/-/g, "");
+    lines.push(
+      "BEGIN:VEVENT",
+      `UID:${t.id}@my-checklist`,
+      `DTSTAMP:${stamp}`,
+      `DTSTART;VALUE=DATE:${start}`,
+      `DTEND;VALUE=DATE:${end}`,
+      fold(`SUMMARY:${icsEscape((t.done ? "✓ " : "") + t.text)}`),
+      `STATUS:${t.done ? "CONFIRMED" : "TENTATIVE"}`,
+      "TRANSP:TRANSPARENT",
+      "END:VEVENT"
+    );
+  });
+  lines.push("END:VCALENDAR");
+  return lines.join("\r\n");
+}
+
+$("#ics").addEventListener("click", () => {
+  if (!todos.length) return void flash("내보낼 할일이 없습니다.", true);
+  const blob = new Blob(["\uFEFF" + buildIcs(todos)], { type: "text/calendar;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "나의-체크리스트.ics";
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+/* ===================== 구글 캘린더 ===================== */
+let gToken = null;
+let gClient = null;
+
+$("#origin").textContent = location.origin;
+$("#cid").value = localStorage.getItem(CID_KEY) || "";
+
+$("#help").addEventListener("click", () => { $("#gpanel").hidden = !$("#gpanel").hidden; });
+
+$("#savecid").addEventListener("click", () => {
+  const v = $("#cid").value.trim();
+  if (!v.endsWith(".apps.googleusercontent.com")) return void flash("클라이언트 ID 형식이 올바르지 않습니다. .apps.googleusercontent.com 으로 끝나야 합니다.", true);
+  localStorage.setItem(CID_KEY, v);
+  gClient = null;
+  gToken = null;
+  flash("저장했습니다. 이제 구글 캘린더로 보내기를 누르세요.");
+});
+
+function flash(msg, bad) {
+  const el = $("#gstatus");
+  $("#gpanel").hidden = false;
+  el.textContent = msg;
+  el.className = "status " + (bad ? "bad" : "ok");
+}
+
+function ensureToken() {
+  return new Promise((resolve, reject) => {
+    if (gToken) return resolve(gToken);
+    const cid = localStorage.getItem(CID_KEY);
+    if (!cid) return reject(new Error("먼저 구글 클라이언트 ID를 등록해 주세요. 아래 안내를 참고하세요."));
+    if (!(self.google && google.accounts && google.accounts.oauth2)) {
+      return reject(new Error("구글 인증 스크립트를 불러오지 못했습니다. 네트워크를 확인해 주세요."));
+    }
+    if (!gClient) {
+      gClient = google.accounts.oauth2.initTokenClient({
+        client_id: cid,
+        scope: "https://www.googleapis.com/auth/calendar.events",
+        callback: (res) => {
+          if (res && res.access_token) { gToken = res.access_token; resolve(gToken); }
+          else reject(new Error("구글 인증이 취소되었습니다."));
+        },
+        error_callback: (err) => reject(new Error("구글 인증 실패: " + (err && err.type ? err.type : "알 수 없음"))),
+      });
+    }
+    gClient.requestAccessToken();
+  });
+}
+
+async function deleteGoogleEvent(eventId) {
+  try {
+    await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(eventId)}`, {
+      method: "DELETE",
+      headers: { Authorization: "Bearer " + gToken },
+    });
+  } catch { /* 캘린더 정리는 실패해도 앱 동작을 막지 않는다. */ }
+}
+
+$("#gcal").addEventListener("click", async () => {
+  const pending = todos.filter((t) => !t.gcal);
+  if (!pending.length) return void flash("이미 모두 보냈습니다. 새로 추가한 할일만 전송됩니다.");
+
+  try {
+    await ensureToken();
+  } catch (e) {
+    return void flash(e.message, true);
+  }
+
+  flash(`전송 중… (${pending.length}개)`);
+  let ok = 0, fail = 0;
+
+  for (const t of pending) {
+    const event = {
+      summary: t.text,
+      start: { date: t.date },
+      end: { date: keyOf(shift(fromKey(t.date), 1)) },
+      transparency: "transparent",
+      source: { title: "나의 체크리스트", url: location.href },
+    };
+    try {
+      const res = await fetch("https://www.googleapis.com/calendar/v3/calendars/primary/events", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + gToken, "Content-Type": "application/json" },
+        body: JSON.stringify(event),
+      });
+      if (!res.ok) throw new Error(await res.text());
+      const data = await res.json();
+      t.gcal = data.id;
+      ok++;
+    } catch {
+      fail++;
+    }
+  }
+
+  save();
+  flash(fail ? `${ok}개 전송 완료, ${fail}개 실패했습니다.` : `${ok}개를 구글 캘린더로 보냈습니다.`, fail > 0);
+});
+
+/* ===================== 시작 ===================== */
+const n = new Date();
+$("#today").textContent = `TODAY ${n.getFullYear()}.${pad(n.getMonth() + 1)}.${pad(n.getDate())}`;
+$("#when").value = TODAY;
 render();
 </script>
 </body>
