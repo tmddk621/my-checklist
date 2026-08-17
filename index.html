@@ -418,7 +418,9 @@
       <div class="field">
         <input id="cid" placeholder="000000-xxxxxxxx.apps.googleusercontent.com" autocomplete="off" aria-label="구글 클라이언트 ID">
         <button class="tool" type="button" id="savecid">저장</button>
+        <button class="tool" type="button" id="resetcid">기본값으로</button>
       </div>
+      <p class="note" id="activecid"></p>
       <p class="status" id="gstatus"></p>
 
       <h2 style="margin-top:18px">네이버 캘린더</h2>
@@ -891,13 +893,36 @@ $("#cid").value = clientId();
 
 $("#help").addEventListener("click", () => { $("#gpanel").hidden = !$("#gpanel").hidden; });
 
+// 지금 어떤 클라이언트 ID로 인증하는지 보여준다. 프로젝트를 헷갈리면 403이 난다.
+function paintActiveCid() {
+  const v = clientId();
+  const stored = localStorage.getItem(CID_KEY);
+  const project = v.split("-")[0];
+  $("#activecid").textContent =
+    `현재 사용 중: ${v}  (프로젝트 번호 ${project}${stored ? ", 이 브라우저에 저장된 값" : ", 앱 기본값"})`;
+}
+
 $("#savecid").addEventListener("click", () => {
   const v = $("#cid").value.trim();
   if (!v.endsWith(".apps.googleusercontent.com")) return void flash("클라이언트 ID 형식이 올바르지 않습니다. .apps.googleusercontent.com 으로 끝나야 합니다.", true);
   localStorage.setItem(CID_KEY, v);
   gClient = null;
-  gToken = null;
-  flash("저장했습니다. 이제 구글 캘린더로 보내기를 누르세요.");
+  dropToken();
+  paintAccount();
+  paintActiveCid();
+  render();
+  flash(`저장했습니다. 프로젝트 번호 ${v.split("-")[0]} 로 인증합니다. 이제 구글 로그인을 누르세요.`);
+});
+
+$("#resetcid").addEventListener("click", () => {
+  localStorage.removeItem(CID_KEY);
+  $("#cid").value = DEFAULT_CID;
+  gClient = null;
+  dropToken();
+  paintAccount();
+  paintActiveCid();
+  render();
+  flash(`앱 기본값으로 되돌렸습니다. 프로젝트 번호 ${DEFAULT_CID.split("-")[0]} 로 인증합니다.`);
 });
 
 function flash(msg, bad) {
@@ -1200,6 +1225,7 @@ $("#when").value = TODAY;
 
 loadToken();
 paintAccount();
+paintActiveCid();
 render();
 
 // 저장된 토큰이 만료됐지만 클라이언트 ID가 있으면 조용히 다시 받아 본다.
