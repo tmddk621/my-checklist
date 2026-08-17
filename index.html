@@ -401,13 +401,19 @@
         캘린더로 보낼 수도 있습니다. 연동하려면 본인 구글 계정에서 OAuth 클라이언트 ID를
         한 번 발급받아야 합니다. 발급은 무료이고, 발급된 ID와 로그인 정보는 이 브라우저에만 저장됩니다.
       </p>
+      <p class="note">
+        <b>403 access_denied 오류가 난다면</b> 테스트 사용자로 등록되지 않은 것입니다.
+        <a href="https://console.cloud.google.com/auth/audience" target="_blank" rel="noopener">Google 인증 플랫폼 → 대상</a>
+        에서 테스트 사용자에 로그인할 구글 주소를 추가하면 바로 해결됩니다.
+      </p>
       <ol>
         <li><a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener">Google Cloud Console</a>에서 새 프로젝트를 만듭니다.</li>
         <li>API 및 서비스 → 라이브러리에서 <b>Google Calendar API</b>를 사용 설정합니다.</li>
-        <li>OAuth 동의 화면을 <b>외부</b>로 만들고, 테스트 사용자에 본인 구글 주소를 추가합니다.</li>
+        <li>OAuth 동의 화면(인증 플랫폼)을 <b>외부</b>로 만듭니다.</li>
+        <li><b>대상 → 테스트 사용자</b>에 로그인할 구글 주소를 추가합니다. 이 단계를 빠뜨리면 403이 납니다.</li>
         <li>사용자 인증 정보 → OAuth 클라이언트 ID → <b>웹 애플리케이션</b>을 만듭니다.</li>
         <li>승인된 자바스크립트 원본에 아래 주소를 그대로 넣습니다.<br><code id="origin"></code></li>
-        <li>생성된 클라이언트 ID를 복사해 아래에 붙여넣습니다.</li>
+        <li>생성된 클라이언트 ID를 복사해 아래에 붙여넣습니다. (이미 기본값이 들어 있습니다)</li>
       </ol>
       <div class="field">
         <input id="cid" placeholder="000000-xxxxxxxx.apps.googleusercontent.com" autocomplete="off" aria-label="구글 클라이언트 ID">
@@ -866,6 +872,11 @@ $("#ics").addEventListener("click", () => {
 const TOKEN_KEY = "my-checklist.gcal-token";
 const SCOPES = "openid email profile https://www.googleapis.com/auth/calendar.events";
 
+// OAuth 클라이언트 ID는 비밀값이 아니다. 승인된 원본과 동의 화면으로 접근이 통제된다.
+// 아래 기본값 대신 다른 계정을 쓰려면 "연동 안내"에서 덮어쓰면 된다.
+const DEFAULT_CID = "729747042598-qvpntbho2smevp3sbkpqglsiul1f6n3s.apps.googleusercontent.com";
+const clientId = () => localStorage.getItem(CID_KEY) || DEFAULT_CID;
+
 let gToken = null;      // 액세스 토큰
 let gExp = 0;           // 만료 시각(ms)
 let gUser = null;       // { email, name, picture }
@@ -876,7 +887,7 @@ const gCache = new Map();   // "시작~끝" -> 일정 배열
 const gInflight = new Set();
 
 $("#origin").textContent = location.origin;
-$("#cid").value = localStorage.getItem(CID_KEY) || "";
+$("#cid").value = clientId();
 
 $("#help").addEventListener("click", () => { $("#gpanel").hidden = !$("#gpanel").hidden; });
 
@@ -921,7 +932,7 @@ function ensureToken(interactive) {
   return new Promise((resolve, reject) => {
     if (tokenAlive()) return resolve(gToken);
 
-    const cid = localStorage.getItem(CID_KEY);
+    const cid = clientId();
     if (!cid) return reject(new Error("먼저 구글 클라이언트 ID를 등록해 주세요. 아래 안내를 참고하세요."));
     if (!(self.google && google.accounts && google.accounts.oauth2)) {
       return reject(new Error("구글 인증 스크립트를 불러오지 못했습니다. 네트워크를 확인해 주세요."));
@@ -1192,7 +1203,7 @@ paintAccount();
 render();
 
 // 저장된 토큰이 만료됐지만 클라이언트 ID가 있으면 조용히 다시 받아 본다.
-if (!tokenAlive() && localStorage.getItem(CID_KEY)) {
+if (!tokenAlive() && clientId()) {
   window.addEventListener("load", () => {
     ensureToken(false)
       .then(async () => {
